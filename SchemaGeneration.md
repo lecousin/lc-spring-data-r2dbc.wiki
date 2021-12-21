@@ -23,3 +23,10 @@ public class MyClass {
   }
 }
 ```
+
+As Spring data r2dbc only provides the `@Column` annotation, which does not allow to specify constraints, the annotation `@ColumnDefinition` can be used
+to specify more information:
+ - nullable
+ - min and max that can be used with characters columns
+ - precision and scale for floating point columns
+ - precision for time precision (fractional part)
