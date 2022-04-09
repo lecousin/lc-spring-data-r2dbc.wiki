@@ -1,8 +1,16 @@
-# Lazy loading
-
 When entities are linked by [Relationships](https://github.com/lecousin/lc-spring-data-r2dbc/wiki/Relationships),
 you can fetch linked entities using [joins in a single select query](https://github.com/lecousin/lc-spring-data-r2dbc/wiki/Joins),
 or you can use lazy loading.
+
+Lazy loading (also known as asynchronous loading) is the mechanism to defer loading an entity from the database until the entity is needed.
+
+Let's consider the example where a UserAccount is linked to a Person. When using lazy loading, you will first fetch some UserAccount entities from the database, then if at some point you need the Person entity linked to a UserAccount, this entity will be loaded from the database at this time.
+
+The main advantages of lazy loading are:
+ - If linked entities are not needed, they won't be loaded from the database
+ - You can fetch a first entity without its links, and do some logic with it while the linked entity is fetching from the database
+ 
+The main disadvantage is if in a process you know you will always need some linked entities, fetching them asynchronously and one by one generate several requests to the database and will ends with a greater overall process time.
 
 To enable lazy loading features, you must declare the methods you need in your entities. Here are the possible methods:
 - a method `public boolean entityLoaded() { return false; }` to know if the entity instance is loaded or not.
@@ -13,8 +21,9 @@ To enable lazy loading features, you must declare the methods you need in your e
 The body of those methods will be automatically generated during enhancement (when calling `LcReactiveDataRelationalInitializer.init()` at startup), so
 you can just leave it as simple as possible.
 
-Using methods `lazyGetXXX` or `loadEntity` allow to ensure the entity or attributes are loaded. If already loaded, nothing is done, else a database request is done. That's why
-a `Mono` or `Flux` is returned, so you can perform your actions in a non-blocking mode even if a database request needs to be executed before.
+Using methods `lazyGetXXX` or `loadEntity` allow to ensure the entity or attributes are loaded. If already loaded, nothing is done, else a database request is done. That's why a `Mono` or `Flux` is returned, so you can perform your actions in a non-blocking mode even if a database request needs to be executed before.
+
+Note that if you call several time the same method, only one database request will be generated.
 
 In case an entity or attribute is not loaded, and you are not using those methods, here is the behavior you can expect:
 - On a @ForeignKey attribute, a class will be instantiated with the foreign key as id, all other attributes are not set. That means your foreign key attribute is not null (using classical getter) but all its attributes are null except its primary key which is pre-filled.
@@ -31,7 +40,7 @@ public class Book {
   private Long id;
 
   @ForeignKey
-  private Author author;
+  private Publisher publisher;
   
   public boolean entityLoaded() {
     return false; // correct code will be generated
@@ -41,24 +50,24 @@ public class Book {
     return null; // correct code will be generated
   }
   
-  public Mono<Author> lazyGetAuthor() {
+  public Mono<Publisher> lazyGetPublisher() {
     return null; // correct code will be generated
   }
 }
 
 @Table
-public class Author {
+public class Publisher {
   @Id @GeneratedValue
   private Long id;
   
-  @ForeignTable(joinKey = "author")
+  @ForeignTable(joinKey = "publisher")
   private Set<Book> books;
   
   public boolean entityLoaded() {
     return false; // correct code will be generated
   }
   
-  public Mono<Author> loadEntity() {
+  public Mono<Publisher> loadEntity() {
     return null; // correct code will be generated
   }
   

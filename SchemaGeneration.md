@@ -1,5 +1,3 @@
-# Schema generation
-
 The class `SchemaBuilderFromEntities` allows to build a `RelationalDatabaseSchema` from a list of entity classes.
 
 Then the schema can be used on a dialect (`RelationalDatabaseSchemaDialect`) to generate statements, that can be printed or executed on a database.
@@ -14,7 +12,7 @@ public class MyClass {
   private LcReactiveDataRelationalClient lcClient;
   
   public Mono<Void> createSchema() {
-    RelationalDatabaseSchema schema = new SchemaBuilderFromEntities(lcClient).build(LcEntityTypeInfo.getClasses());
+    RelationalDatabaseSchema schema = SchemaBuilderFromEntities.build(lcClient.getEntities());
     SchemaStatements statements = lcClient.getSchemaDialect().createSchemaContent(schema);
     // print to console
     statements.print(System.out);
@@ -24,7 +22,7 @@ public class MyClass {
 }
 ```
 
-As Spring data r2dbc only provides the `@Column` annotation, which does not allow to specify constraints, the annotation `@ColumnDefinition` can be used
+As Spring Data R2DBC only provides the `@Column` annotation, which does not allow to specify constraints, the annotation `@ColumnDefinition` can be used
 to specify more information:
  - nullable
  - min and max that can be used with characters columns

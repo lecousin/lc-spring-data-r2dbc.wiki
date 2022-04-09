@@ -1,9 +1,9 @@
 # Select with linked entities
 
-Linked entities can be fetched using a single select query, using the `SelectQuery` class in a repository.
+Linked entities can be fetched using a single select query, using the `SelectQuery` class.
 Select can also contains conditions on linked entities.
 
-For example for a one to many relationship between Author and Book:
+For example for a one to many relationship between Publisher and Book:
 
 ```java
 @Table
@@ -12,47 +12,73 @@ public class Book {
   private Long id;
 
   @ForeignKey
-  private Author author;
+  private Publisher publisher;
   
   [...]
 }
 
 @Table
-public class Author {
+public class Publisher {
   @Id @GeneratedValue
   private Long id;
   
-  @ForeignTable(joinKey = "author")
+  @ForeignTable(joinKey = "publisher")
   private Set<Book> books;
   
   [...]
 }
 ```
 
-The repository can retrieve an Author together with its books in a single select query:
+A Publisher can be fetched together with its books in a single SELECT query:
 
 ```java
-public interface AuthorRepository extends LcR2dbcRepository<Author, Long> {
+  public Mono<Publisher> getPublisherWithBooks(long publisherId) {
+    return SelectQuery.from(Publisher.class, "publisher")          // SELECT publisher FROM Publisher
+      .where(Criteria.property("publisher", "id").is(publisherId)) // WHERE publisher.id = :publisherId
+      .join("publisher", "books", "book")                          // JOIN publisher.books as book
+      .execute(lcClient).next();
+  }
+```
 
-  default Mono<Author> getAuthorWithBooks(long authorId) {
-    return SelectQuery.from(Author.class, "author")          // SELECT author FROM Author
-      .where(Criteria.property("author", "id").is(authorId)) // WHERE author.id = :authorId
-      .join("author", "books", "book")                       // JOIN author.books as book
+Or find publishers by book name:
+
+```java
+  public Flux<Publisher> findPublisherByBookName(String bookName) {
+    return SelectQuery.from(Publisher.class, "publisher")     // SELECT publisher FROM Publisher
+      .join("publisher", "books", "book")                     // JOIN publisher.books as book
+      .where(Criteria.property("book", "name").is(bookName))  // WHERE book.name = :bookName
+      .execute(lcClient);
+  }
+```
+
+Note that you need a `lcClient` to execute the query, it can simply be injected using @Autowired:
+
+```java
+@Autowired
+private LcReactiveDataRelationalClient lcClient;
+```
+
+Another way is to put those methods directly into your Spring Data repositories. Instead of extending `R2dbcRepository` you can extend `LcR2dbcRepository` and the `lcClient` will be automatically available through the method `getLcClient()`:
+
+
+```java
+public interface PublisherRepository extends LcR2dbcRepository<Publisher, Long> {
+
+  default Mono<Publisher> getPublisherWithBooks(long publisherId) {
+    return SelectQuery.from(Publisher.class, "publisher")          // SELECT publisher FROM Publisher
+      .where(Criteria.property("publisher", "id").is(publisherId)) // WHERE publisher.id = :publisherId
+      .join("publisher", "books", "book")                          // JOIN publisher.books as book
       .execute(getLcClient()).next();
   }
   
-  default Flux<Author> findAuthorByBookName(String bookName) {
-    return SelectQuery.from(Author.class, "author")          // SELECT author FROM Author
-      .join("author", "books", "book")                       // JOIN author.books as book
-      .where(Criteria.property("book", "name").is(bookName)) // WHERE book.name = :bookName
+  default Flux<Publisher> findPublisherByBookName(String bookName) {
+    return SelectQuery.from(Publisher.class, "publisher")     // SELECT publisher FROM Publisher
+      .join("publisher", "books", "book")                     // JOIN publisher.books as book
+      .where(Criteria.property("book", "name").is(bookName))  // WHERE book.name = :bookName
       .execute(getLcClient());
   }
 
 }
 ```
 
-Here the repository extends `LcR2dbcRepository` to have access to the method `getLcClient`.
-
-The first method `getAuthorWithBooks` selects an author by its id and fetch books associated with the author.
-
-The second method `findAuthorByBookName` searches for authors having a book with the given name.
+If you are using Kotlin, default methods are not supported by Spring Data repositories, so this way is not yet possible.
